@@ -1,5 +1,7 @@
 import sys
 from collections import deque
+from itertools import count
+from heapq import *
 
 
 regions = [r.split("\n") for r in open(sys.argv[1], "r").read().strip().split("\n\n")]
@@ -27,7 +29,7 @@ def bfs(region, ri, rj):
 def solve_one_by_one(region):
     h = len(region)
     w = len(region[0])
-    robots = [(i, j) for i in range(h) for j in range(w) if region[i][j] == "@"]
+    robots = [(1, j) for j in range(w) if region[1][j] == "@"]
     dists = [bfs(region, ri, rj) for ri, rj in robots]
     return dists
 
@@ -40,27 +42,46 @@ res = 1
 for region in regions:
     print_region(region)
     dists = solve_one_by_one(region)
-    print(dists)
+    print(dists, end="\n\n")
     res *= sum(dists)
 
-print(res)
+print("Result part 1:", res, end="\n\n")
 
 
-def bfs_n_dim(region, robots_start):
-    queue = deque()
-    queue.append((robots_start, 0, ""))
+def dist_to_shelter(region, shelters, i, j):
+    ind_before = -1
+    for ind, (si, sj) in enumerate(shelters):
+        if sj < j:
+            ind_before = ind
+
+    si, sj = shelters[ind_before+1]
+    return abs(si-i) + abs(sj-j)
+
+
+def astar(region, robots_start, shelters):
+    queue = []
+    counter = count()
+    heappush(queue, (0, 0, next(counter), robots_start))
     visited = {robots_start}
 
+    dists = {}
+    for i in range(len(region)):
+        for j in range(len(region[0])):
+            if region[i][j] != "#":
+                dists[(i,j)] = dist_to_shelter(regions, shelters, i, j)
+
     while queue:
-        robots, d, inst = queue.popleft()
+        d, n, _, robots = heappop(queue)
 
-        if all(region[ri][rj] == "S" for ri, rj in robots):
-            return d
+        if robots == shelters:
+            return n
 
-        for ins, di, dj in [("U", -1, 0), ("D", 1, 0), ("L", 0, -1), ("R", 0, 1)]:
+        for di, dj in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
             new_robots = tuple((ri+di, rj+dj) if region[ri+di][rj+dj] != "#" else (ri, rj) for ri, rj in robots)
+
             if new_robots not in visited:
-                queue.append((new_robots, d+1, inst+ins))
+                h = max(dists[r] for r in new_robots)
+                heappush(queue, (n+1+h, n+1, next(counter), new_robots))
                 visited.add(new_robots)
 
     assert False, "No path found"
@@ -69,16 +90,17 @@ def bfs_n_dim(region, robots_start):
 def solve_all_at_one(region):
     h = len(region)
     w = len(region[0])
-    robots = tuple((i, j) for i in range(h) for j in range(w) if region[i][j] == "@")
-    return bfs_n_dim(region, robots)
+    robots = tuple((1, j) for j in range(w) if region[1][j] == "@")
+    shelters = tuple((h-2, j) for j in range(w) if region[h-2][j] == "S")
+    return astar(region, robots, shelters)
 
 
 res_all = 1
 for region in regions:
     print_region(region)
     dist = solve_all_at_one(region)
-    print(dist)
+    print(dist, end="\n\n")
     res_all *= dist
 
-print(res_all)
+print("Result part 2:", res_all)
 
